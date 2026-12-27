@@ -1,0 +1,2712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Ad-free, completely offline Sudoku web app with 3-color pencil marks (grey, green, brown), logical hints, difficulty levels, auto-hiding solved digits, and auto-check." />
+  <meta name="theme-color" content="#f6f4ef" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Quiet Sudoku" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Quiet Sudoku</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-muted: #eeebe3;
+      --surface-hover: #e7e3d9;
+      --text: #1c2430;
+      --text-muted: #647082;
+      --text-subtle: #8b95a5;
+      --border: #d8d3c8;
+      --border-strong: #2c3748;
+      --border-cell: #d4d8e0;
+
+      /* Gameplay accents */
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #dbeafe;
+      --accent-text: #ffffff;
+
+      /* Board highlights */
+      --cell-selected: #bfdbfe;
+      --cell-peer: #eef2f7;
+      --cell-same: #dbeafe;
+      --cell-given: #1e293b;
+      --cell-user: #2563eb;
+      --cell-error: #dc2626;
+      --cell-error-bg: #fee2e2;
+      --cell-hint-target: #fef08a;
+      --cell-hint-peer: #fef9c3;
+      --cell-hint-elim: #fed7aa;
+
+      /* 3 Pencil Mark Colors */
+      --pencil-grey: #5f6c7e;
+      --pencil-grey-bg: #e2e8f0;
+      --pencil-grey-ring: #64748b;
+
+      --pencil-green: #15803d;
+      --pencil-green-bg: #dcfce7;
+      --pencil-green-ring: #16a34a;
+
+      --pencil-brown: #92400e;
+      --pencil-brown-bg: #fef3c7;
+      --pencil-brown-ring: #b45309;
+
+      /* Status */
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.1);
+      --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.16);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+    }
+
+    html.dark {
+      --bg: #0f141c;
+      --surface: #18202c;
+      --surface-muted: #222d3d;
+      --surface-hover: #2b384b;
+      --text: #e8eef7;
+      --text-muted: #98a6ba;
+      --text-subtle: #6f7e94;
+      --border: #2c384a;
+      --border-strong: #94a3b8;
+      --border-cell: #2a3647;
+
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-soft: #1e3a5f;
+      --accent-text: #ffffff;
+
+      --cell-selected: #1d4ed8;
+      --cell-peer: #1f2a3a;
+      --cell-same: #243b5a;
+      --cell-given: #f1f5f9;
+      --cell-user: #60a5fa;
+      --cell-error: #f87171;
+      --cell-error-bg: #4c1d24;
+      --cell-hint-target: #713f12;
+      --cell-hint-peer: #3f2f12;
+      --cell-hint-elim: #5c2818;
+
+      --pencil-grey: #a8b4c4;
+      --pencil-grey-bg: #2d3848;
+      --pencil-grey-ring: #94a3b8;
+
+      --pencil-green: #4ade80;
+      --pencil-green-bg: #143624;
+      --pencil-green-ring: #22c55e;
+
+      --pencil-brown: #f59e0b;
+      --pencil-brown-bg: #3b2810;
+      --pencil-brown-ring: #d97706;
+
+      --success: #4ade80;
+      --success-bg: #143624;
+      --warning: #fbbf24;
+      --warning-bg: #3b2810;
+      --danger: #f87171;
+      --danger-bg: #4c1d24;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.5);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .offline-tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--success);
+      background: var(--success-bg);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .icon-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      background: transparent;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .new-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: background 0.14s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .new-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .new-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Status bar */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .diff-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      font-size: 0.78rem;
+      transition: background 0.14s ease;
+    }
+
+    .diff-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .stat-val {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .stat-val.danger {
+      color: var(--danger);
+    }
+
+    .timer-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .pause-mini {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .pause-mini:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    /* Board container */
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--surface);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      border: 2.5px solid var(--border-strong);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      width: 100%;
+      height: 100%;
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid var(--border-cell);
+      border-bottom: 1px solid var(--border-cell);
+      background: var(--surface);
+      transition: background-color 0.08s ease;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .cell:nth-child(9n) {
+      border-right: none;
+    }
+
+    .cell:nth-child(n+73) {
+      border-bottom: none;
+    }
+
+    .cell.box-right {
+      border-right: 2px solid var(--border-strong);
+    }
+
+    .cell.box-bottom {
+      border-bottom: 2px solid var(--border-strong);
+    }
+
+    .cell.peer {
+      background: var(--cell-peer);
+    }
+
+    .cell.same {
+      background: var(--cell-same);
+    }
+
+    .cell.hint-peer {
+      background: var(--cell-hint-peer);
+    }
+
+    .cell.hint-elim {
+      background: var(--cell-hint-elim);
+    }
+
+    .cell.hint-target {
+      background: var(--cell-hint-target);
+    }
+
+    .cell.selected {
+      background: var(--cell-selected);
+    }
+
+    .cell.error {
+      background: var(--cell-error-bg);
+    }
+
+    .cell.selected.error {
+      background: var(--cell-error-bg);
+      box-shadow: inset 0 0 0 2px var(--cell-error);
+    }
+
+    .cell-digit {
+      font-size: clamp(1.25rem, 6.2vw, 2.05rem);
+      font-weight: 500;
+      line-height: 1;
+      color: var(--cell-user);
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cell.given .cell-digit {
+      color: var(--cell-given);
+      font-weight: 600;
+    }
+
+    .cell.error .cell-digit {
+      color: var(--cell-error);
+      font-weight: 600;
+    }
+
+    .cell.pop {
+      animation: popIn 0.16s ease-out;
+    }
+
+    .cell.shake {
+      animation: shake 0.28s ease-in-out;
+    }
+
+    .cell.celebrate {
+      animation: celebratePulse 0.6s ease-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); }
+      70% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      50% { transform: translateX(3px); }
+      75% { transform: translateX(-2px); }
+    }
+
+    @keyframes celebratePulse {
+      0% { background: var(--surface); }
+      40% { background: var(--success-bg); }
+      100% { background: var(--surface); }
+    }
+
+    /* 3-color Pencil mark mini-grid */
+    .notes-grid {
+      position: absolute;
+      inset: 2px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      pointer-events: none;
+    }
+
+    .note-slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.5rem, 2.25vw, 0.72rem);
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note-slot.grey {
+      color: var(--pencil-grey);
+    }
+
+    .note-slot.green {
+      color: var(--pencil-green);
+    }
+
+    .note-slot.brown {
+      color: var(--pencil-brown);
+    }
+
+    .note-slot.same-note {
+      background: var(--accent-soft);
+      border-radius: 3px;
+    }
+
+    .note-slot.elim-note {
+      background: var(--danger-bg);
+      color: var(--danger);
+      text-decoration: line-through;
+      border-radius: 3px;
+    }
+
+    /* Pause overlay */
+    .board-overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .board-overlay.hidden {
+      display: none;
+    }
+
+    .overlay-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .overlay-sub {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin: 0;
+      max-width: 280px;
+    }
+
+    .play-big {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .play-big:hover {
+      background: var(--accent-hover);
+      transform: scale(1.05);
+    }
+
+    /* Hint card */
+    .hint-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hint-card.hidden {
+      display: none;
+    }
+
+    .hint-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hint-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hint-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+
+    .hint-body {
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .hint-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.14s ease;
+    }
+
+    .btn-ghost {
+      color: var(--text-muted);
+      background: var(--surface-muted);
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Controls panel */
+    .actions-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 4px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      position: relative;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .action-btn.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .action-btn.active.color-grey {
+      color: var(--pencil-grey);
+      border-color: var(--pencil-grey-ring);
+      background: var(--pencil-grey-bg);
+    }
+
+    .action-btn.active.color-green {
+      color: var(--pencil-green);
+      border-color: var(--pencil-green-ring);
+      background: var(--pencil-green-bg);
+    }
+
+    .action-btn.active.color-brown {
+      color: var(--pencil-brown);
+      border-color: var(--pencil-brown-ring);
+      background: var(--pencil-brown-bg);
+    }
+
+    .notes-badge {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 1px 4px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+
+    .action-btn.active .notes-badge {
+      background: rgba(255, 255, 255, 0.75);
+      color: inherit;
+    }
+
+    html.dark .action-btn.active .notes-badge {
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    /* Pencil Color Palette Bar */
+    .palette-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .color-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .color-pill {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1.5px solid transparent;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .color-pill:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .color-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .color-dot.grey { background: var(--pencil-grey); }
+    .color-dot.green { background: var(--pencil-green); }
+    .color-dot.brown { background: var(--pencil-brown); }
+
+    .color-pill.selected.grey {
+      background: var(--pencil-grey-bg);
+      color: var(--pencil-grey);
+      border-color: var(--pencil-grey-ring);
+    }
+
+    .color-pill.selected.green {
+      background: var(--pencil-green-bg);
+      color: var(--pencil-green);
+      border-color: var(--pencil-green-ring);
+    }
+
+    .color-pill.selected.brown {
+      background: var(--pencil-brown-bg);
+      color: var(--pencil-brown);
+      border-color: var(--pencil-brown-ring);
+    }
+
+    .color-count {
+      font-size: 0.68rem;
+      opacity: 0.75;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clear-color-btn {
+      height: 34px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--danger);
+      background: var(--danger-bg);
+      white-space: nowrap;
+      transition: opacity 0.14s ease, transform 0.08s ease;
+    }
+
+    .clear-color-btn:disabled {
+      opacity: 0.3;
+      color: var(--text-subtle);
+      background: var(--surface-muted);
+      cursor: not-allowed;
+    }
+
+    .clear-color-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    /* Number pad */
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+    }
+
+    .num-btn {
+      position: relative;
+      height: 54px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      font-size: 1.45rem;
+      font-weight: 600;
+      color: var(--cell-user);
+      box-shadow: var(--shadow-sm);
+      font-variant-numeric: tabular-nums;
+      transition: background 0.12s ease, transform 0.08s ease, opacity 0.25s ease, color 0.12s ease;
+    }
+
+    .num-btn:hover:not(.hidden-num) {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .num-btn:active:not(.hidden-num) {
+      transform: scale(0.94);
+    }
+
+    .num-btn.pencil-grey { color: var(--pencil-grey); }
+    .num-btn.pencil-green { color: var(--pencil-green); }
+    .num-btn.pencil-brown { color: var(--pencil-brown); }
+
+    .num-btn.hidden-num {
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .num-rem {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--text-subtle);
+      line-height: 1;
+    }
+
+    /* Keyboard shortcut hint on wide screens */
+    .kbd-hint {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--text-subtle);
+      display: none;
+    }
+
+    @media (min-width: 640px) {
+      .kbd-hint {
+        display: block;
+      }
+      .app {
+        padding-top: 20px;
+        gap: 12px;
+      }
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text);
+      color: var(--bg);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-head h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-body {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 75vh;
+      overflow-y: auto;
+    }
+
+    .diff-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .diff-choice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+      border: 1.5px solid transparent;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .diff-choice:hover {
+      background: var(--surface-hover);
+    }
+
+    .diff-choice.current {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .diff-meta {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+    }
+
+    .setting-label {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .setting-label strong {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .setting-label span {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background 0.18s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: transform 0.18s ease;
+    }
+
+    .switch.on {
+      background: var(--accent);
+    }
+
+    .switch.on::after {
+      transform: translateX(18px);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .win-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .win-box {
+      background: var(--surface-muted);
+      border-radius: var(--radius-md);
+      padding: 10px 6px;
+    }
+
+    .win-box strong {
+      display: block;
+      font-size: 1.05rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .win-box span {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 400px) {
+      .app {
+        padding: 8px 8px 22px;
+        gap: 8px;
+      }
+      .numpad {
+        gap: 4px;
+      }
+      .num-btn {
+        height: 48px;
+        font-size: 1.3rem;
+        border-radius: 10px;
+      }
+      .color-pill {
+        padding: 0 5px;
+        gap: 4px;
+        font-size: 0.74rem;
+      }
+      .offline-tag {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>Quiet Sudoku</h1>
+        <span class="offline-tag">Offline · No Ads</span>
+      </div>
+      <div class="icon-row">
+        <button class="icon-btn" id="btn-theme" title="Toggle light/dark theme" aria-label="Toggle theme"></button>
+        <button class="icon-btn" id="btn-settings" title="Settings & tools" aria-label="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
+        </button>
+        <button class="new-btn" id="btn-new">New Game</button>
+      </div>
+    </header>
+
+    <!-- Status bar -->
+    <section class="statusbar" aria-label="Game status">
+      <div class="stat-group">
+        <button class="diff-btn" id="btn-diff-pill" title="Change difficulty">
+          <span id="diff-label">Medium</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <span>Mistakes <span class="stat-val" id="mistakes-label">0/3</span></span>
+      </div>
+      <div class="timer-wrap">
+        <span id="timer-label">00:00</span>
+        <button class="pause-mini" id="btn-pause" title="Pause game" aria-label="Pause"></button>
+      </div>
+    </section>
+
+    <!-- 9x9 Board -->
+    <section class="board-wrap" aria-label="Sudoku grid">
+      <div class="board" id="board"></div>
+      <div class="board-overlay hidden" id="board-overlay">
+        <h2 class="overlay-title" id="overlay-title">Paused</h2>
+        <p class="overlay-sub" id="overlay-sub">Take a breather. Your progress and pencil marks are saved offline.</p>
+        <button class="play-big" id="btn-overlay-action" aria-label="Resume game">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Smart Hint Banner -->
+    <section class="hint-card hidden" id="hint-card" aria-live="polite">
+      <div class="hint-head">
+        <div class="hint-title">
+          <span class="hint-badge" id="hint-badge">Hint</span>
+          <span id="hint-title">Naked Single</span>
+        </div>
+        <button class="icon-btn" id="btn-hint-close" style="width:26px;height:26px" aria-label="Dismiss hint">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="hint-body" id="hint-body"></p>
+      <div class="hint-actions">
+        <button class="btn-sm btn-ghost" id="btn-hint-dismiss">Got it</button>
+        <button class="btn-sm btn-primary" id="btn-hint-apply">Apply Hint</button>
+      </div>
+    </section>
+
+    <!-- Actions row -->
+    <section class="actions-row" aria-label="Controls">
+      <button class="action-btn" id="btn-undo" title="Undo (Z)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        <span>Undo</span>
+      </button>
+      <button class="action-btn" id="btn-erase" title="Erase (Backspace)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+        <span>Erase</span>
+      </button>
+      <button class="action-btn" id="btn-notes" title="Pencil mode (P)">
+        <span class="notes-badge" id="notes-badge">OFF</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>Pencil</span>
+      </button>
+      <button class="action-btn" id="btn-hint" title="Hint (H)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+        <span>Hint</span>
+      </button>
+    </section>
+
+    <!-- 3-color pencil bar -->
+    <section class="palette-bar" aria-label="Pencil mark colors">
+      <div class="color-pills">
+        <button class="color-pill selected grey" data-color="grey" id="pill-grey" title="Grey marks: possible numbers (toggles pencil mode)">
+          <span class="color-dot grey"></span>
+          <span>Grey</span>
+          <span class="color-count" id="count-grey">0</span>
+        </button>
+        <button class="color-pill green" data-color="green" id="pill-green" title="Green marks: what-if / trial moves">
+          <span class="color-dot green"></span>
+          <span>Green</span>
+          <span class="color-count" id="count-green">0</span>
+        </button>
+        <button class="color-pill brown" data-color="brown" id="pill-brown" title="Brown marks: secondary notes">
+          <span class="color-dot brown"></span>
+          <span>Brown</span>
+          <span class="color-count" id="count-brown">0</span>
+        </button>
+      </div>
+      <button class="clear-color-btn" id="btn-clear-color" title="Clear all marks of the selected color" disabled>
+        Clear
+      </button>
+    </section>
+
+    <!-- 1-9 Number Pad (hides solved digits) -->
+    <section class="numpad" id="numpad" aria-label="Number pad"></section>
+
+    <p class="kbd-hint">Keys: 1–9 enter · Arrows move · P pencil · C cycle color · Z undo · H hint · Backspace erase</p>
+  </main>
+
+  <!-- Difficulty Modal -->
+  <div class="modal-backdrop hidden" id="modal-new">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="new-modal-title">
+      <div class="modal-head">
+        <h2 id="new-modal-title">New Game</h2>
+        <button class="icon-btn" data-close="modal-new" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="diff-list" id="diff-list"></div>
+        <button class="btn-sm btn-ghost" id="btn-restart-same" style="justify-content:center;height:36px;margin-top:4px;">Restart Current Puzzle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="modal-settings">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-head">
+        <h2 id="settings-modal-title">Settings &amp; Tools</h2>
+        <button class="icon-btn" data-close="modal-settings" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>Auto-check mistakes</strong>
+            <span>Highlight wrong final numbers immediately</span>
+          </div>
+          <button class="switch" id="sw-autocheck" role="switch" aria-label="Auto-check mistakes"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>3-mistake limit</strong>
+            <span>End round after 3 errors (off = unlimited)</span>
+          </div>
+          <button class="switch" id="sw-mistakelimit" role="switch" aria-label="Mistake limit"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>Hide solved numbers</strong>
+            <span>Remove a digit from the pad once all 9 are placed</span>
+          </div>
+          <button class="switch" id="sw-hidesolved" role="switch" aria-label="Hide solved numbers"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>Show remaining counts</strong>
+            <span>Small counter under each pad digit</span>
+          </div>
+          <button class="switch" id="sw-showrem" role="switch" aria-label="Show remaining counts"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>Auto-remove pencil marks</strong>
+            <span>Erase matching notes in row, column, and box</span>
+          </div>
+          <button class="switch" id="sw-autoremove" role="switch" aria-label="Auto-remove pencil marks"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>Highlight matching digits</strong>
+            <span>Highlight same numbers and pencil marks</span>
+          </div>
+          <button class="switch" id="sw-highlight" role="switch" aria-label="Highlight matching digits"></button>
+        </div>
+
+        <div class="divider"></div>
+
+        <button class="diff-choice" id="btn-autofill-grey" style="justify-content:center;color:var(--pencil-grey);">
+          Auto-fill Grey Candidates
+        </button>
+
+        <button class="diff-choice" id="btn-install-app" style="justify-content:center;color:var(--accent);display:none;">
+          Install App to Home Screen
+        </button>
+        <p class="overlay-sub" id="install-hint" style="max-width:none;font-size:0.74rem;margin:0;display:none;">
+          To install offline: tap <strong>Share → Add to Home Screen</strong> (iOS Safari) or <strong>⋮ → Install app</strong> (Android Chrome).
+        </p>
+
+        <div class="divider"></div>
+
+        <div class="legend-row"><span class="color-dot grey"></span><strong>Grey:</strong> Possible numbers / candidates</div>
+        <div class="legend-row"><span class="color-dot green"></span><strong>Green:</strong> What-if / branching trial</div>
+        <div class="legend-row"><span class="color-dot brown"></span><strong>Brown:</strong> Secondary custom notes</div>
+        <p class="overlay-sub" style="max-width:none;font-size:0.74rem;margin-top:2px;">
+          Tip: Tap <strong>Clear</strong> next to the color pills to wipe only the active color across the board (great for resetting a green what-if branch).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Win Modal -->
+  <div class="modal-backdrop hidden" id="modal-win">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="win-modal-title">
+      <div class="modal-head">
+        <h2 id="win-modal-title">Puzzle Solved!</h2>
+        <button class="icon-btn" data-close="modal-win" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <p class="overlay-sub" style="max-width:none;">Clean finish—no ads, all yours.</p>
+        <div class="win-stats">
+          <div class="win-box"><strong id="win-diff">Medium</strong><span>Difficulty</span></div>
+          <div class="win-box"><strong id="win-time">00:00</strong><span>Time</span></div>
+          <div class="win-box"><strong id="win-mistakes">0</strong><span>Mistakes</span></div>
+        </div>
+        <button class="new-btn" id="btn-win-new" style="height:40px;margin-top:4px;">Play Another Puzzle</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "offline_sudoku_v1";
+      const COLORS = ["grey", "green", "brown"];
+      const COLOR_LABELS = { grey: "Grey", green: "Green", brown: "Brown" };
+
+      const DIFFICULTIES = [
+        { key: "easy",   label: "Easy",   clues: 42, desc: "Relaxed · ~42 clues" },
+        { key: "medium", label: "Medium", clues: 35, desc: "Balanced · ~35 clues" },
+        { key: "hard",   label: "Hard",   clues: 30, desc: "Challenging · ~30 clues" },
+        { key: "expert", label: "Expert", clues: 26, desc: "Tricky · ~26 clues" },
+        { key: "master", label: "Master", clues: 23, desc: "Minimal · ~23 clues" }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        autoCheck: true,
+        mistakeLimit: true,
+        hideSolved: true,
+        showRemaining: false,
+        autoRemoveNotes: true,
+        highlightMatching: true,
+        theme: "auto" // auto | light | dark
+      };
+
+      // ---- Bit helpers ----
+      const ALL_DIGITS = 0b1111111110; // bits 1..9
+      const bit = (d) => 1 << d;
+      function popcount(mask) {
+        let c = 0;
+        let m = mask;
+        while (m) { m &= m - 1; c++; }
+        return c;
+      }
+      function maskDigits(mask) {
+        const out = [];
+        for (let d = 1; d <= 9; d++) if (mask & bit(d)) out.push(d);
+        return out;
+      }
+      function rowOf(i) { return Math.floor(i / 9); }
+      function colOf(i) { return i % 9; }
+      function boxOf(i) { return Math.floor(rowOf(i) / 3) * 3 + Math.floor(colOf(i) / 3); }
+      function cellName(i) { return `R${rowOf(i) + 1}C${colOf(i) + 1}`; }
+
+      function peersOf(i) {
+        const r = rowOf(i), c = colOf(i), br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+        const set = new Set();
+        for (let k = 0; k < 9; k++) {
+          set.add(r * 9 + k);
+          set.add(k * 9 + c);
+          set.add((br + Math.floor(k / 3)) * 9 + (bc + (k % 3)));
+        }
+        set.delete(i);
+        return set;
+      }
+
+      const PEERS = Array.from({ length: 81 }, (_, i) => Array.from(peersOf(i)));
+      const UNITS = (() => {
+        const list = [];
+        for (let r = 0; r < 9; r++) {
+          list.push({ type: "row", index: r, name: `Row ${r + 1}`, cells: Array.from({ length: 9 }, (_, c) => r * 9 + c) });
+        }
+        for (let c = 0; c < 9; c++) {
+          list.push({ type: "column", index: c, name: `Column ${c + 1}`, cells: Array.from({ length: 9 }, (_, r) => r * 9 + c) });
+        }
+        for (let b = 0; b < 9; b++) {
+          const br = Math.floor(b / 3) * 3, bc = (b % 3) * 3;
+          const cells = [];
+          for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) cells.push((br + dr) * 9 + (bc + dc));
+          list.push({ type: "box", index: b, name: `Box ${b + 1}`, cells });
+        }
+        return list;
+      })();
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+        }
+        return arr;
+      }
+
+      // ---- Fast Sudoku Solver & Generator (unique solution guaranteed) ----
+      function makeMasks(grid) {
+        const rows = new Uint16Array(9);
+        const cols = new Uint16Array(9);
+        const boxes = new Uint16Array(9);
+        for (let i = 0; i < 81; i++) {
+          const v = grid[i];
+          if (v) {
+            const m = bit(v);
+            rows[rowOf(i)] |= m;
+            cols[colOf(i)] |= m;
+            boxes[boxOf(i)] |= m;
+          }
+        }
+        return { rows, cols, boxes };
+      }
+
+      function solveCount(grid, limit = 2) {
+        const work = Array.from(grid);
+        const { rows, cols, boxes } = makeMasks(work);
+        let count = 0;
+
+        function dfs() {
+          if (count >= limit) return;
+          let bestIdx = -1;
+          let bestMask = 0;
+          let bestCnt = 10;
+
+          for (let i = 0; i < 81; i++) {
+            if (work[i] !== 0) continue;
+            const r = rowOf(i), c = colOf(i), b = boxOf(i);
+            const mask = ALL_DIGITS & ~(rows[r] | cols[c] | boxes[b]);
+            const cnt = popcount(mask);
+            if (cnt === 0) return;
+            if (cnt < bestCnt) {
+              bestCnt = cnt;
+              bestIdx = i;
+              bestMask = mask;
+              if (cnt === 1) break;
+            }
+          }
+
+          if (bestIdx === -1) {
+            count++;
+            return;
+          }
+
+          const r = rowOf(bestIdx), c = colOf(bestIdx), b = boxOf(bestIdx);
+          for (let d = 1; d <= 9; d++) {
+            const m = bit(d);
+            if (!(bestMask & m)) continue;
+            work[bestIdx] = d;
+            rows[r] |= m; cols[c] |= m; boxes[b] |= m;
+            dfs();
+            work[bestIdx] = 0;
+            rows[r] &= ~m; cols[c] &= ~m; boxes[b] &= ~m;
+            if (count >= limit) return;
+          }
+        }
+
+        dfs();
+        return count;
+      }
+
+      function generateCompleteGrid() {
+        const grid = new Array(81).fill(0);
+        const rows = new Uint16Array(9);
+        const cols = new Uint16Array(9);
+        const boxes = new Uint16Array(9);
+
+        function fill() {
+          let bestIdx = -1;
+          let bestMask = 0;
+          let bestCnt = 10;
+          for (let i = 0; i < 81; i++) {
+            if (grid[i] !== 0) continue;
+            const r = rowOf(i), c = colOf(i), b = boxOf(i);
+            const mask = ALL_DIGITS & ~(rows[r] | cols[c] | boxes[b]);
+            const cnt = popcount(mask);
+            if (cnt === 0) return false;
+            if (cnt < bestCnt) {
+              bestCnt = cnt;
+              bestIdx = i;
+              bestMask = mask;
+              if (cnt === 1) break;
+            }
+          }
+          if (bestIdx === -1) return true;
+
+          const digits = shuffle(maskDigits(bestMask));
+          const r = rowOf(bestIdx), c = colOf(bestIdx), b = boxOf(bestIdx);
+          for (const d of digits) {
+            const m = bit(d);
+            grid[bestIdx] = d;
+            rows[r] |= m; cols[c] |= m; boxes[b] |= m;
+            if (fill()) return true;
+            grid[bestIdx] = 0;
+            rows[r] &= ~m; cols[c] &= ~m; boxes[b] &= ~m;
+          }
+          return false;
+        }
+
+        fill();
+        return grid;
+      }
+
+      function generatePuzzle(diffKey) {
+        const cfg = DIFFICULTIES.find((d) => d.key === diffKey) || DIFFICULTIES[1];
+        const targetClues = cfg.clues;
+        const solution = generateCompleteGrid();
+        const puzzle = solution.slice();
+
+        // Remove in symmetric pairs first for balanced Sudoku aesthetics
+        const indices = shuffle(Array.from({ length: 41 }, (_, i) => i));
+        let filled = 81;
+        const deadline = performance.now() + 260;
+
+        for (const idx of indices) {
+          if (filled <= targetClues || performance.now() > deadline) break;
+          const mirror = 80 - idx;
+          if (puzzle[idx] === 0) continue;
+
+          const savedA = puzzle[idx];
+          const savedB = puzzle[mirror];
+          puzzle[idx] = 0;
+          if (mirror !== idx) puzzle[mirror] = 0;
+
+          const removed = mirror === idx ? 1 : 2;
+          if (filled - removed < targetClues - 1 && removed === 2) {
+            // Try removing just one to hit target closely
+            puzzle[mirror] = savedB;
+            if (solveCount(puzzle, 2) === 1) {
+              filled -= 1;
+            } else {
+              puzzle[idx] = savedA;
+            }
+            continue;
+          }
+
+          if (solveCount(puzzle, 2) === 1) {
+            filled -= removed;
+          } else {
+            puzzle[idx] = savedA;
+            puzzle[mirror] = savedB;
+          }
+        }
+
+        // Fallback single-cell pass if time budget allows and still above target
+        if (filled > targetClues + 2 && performance.now() < deadline) {
+          const singles = shuffle(Array.from({ length: 81 }, (_, i) => i));
+          for (const idx of singles) {
+            if (filled <= targetClues || performance.now() > deadline) break;
+            if (puzzle[idx] === 0) continue;
+            const saved = puzzle[idx];
+            puzzle[idx] = 0;
+            if (solveCount(puzzle, 2) === 1) {
+              filled--;
+            } else {
+              puzzle[idx] = saved;
+            }
+          }
+        }
+
+        return { puzzle, solution, givens: puzzle.map((v) => v !== 0) };
+      }
+
+      // ---- App State ----
+      let state = {
+        difficulty: "medium",
+        board: new Array(81).fill(0),
+        solution: new Array(81).fill(0),
+        givens: new Array(81).fill(false),
+        notes: {
+          grey: new Array(81).fill(0),
+          green: new Array(81).fill(0),
+          brown: new Array(81).fill(0)
+        },
+        selected: 40,
+        pencilMode: false,
+        activeColor: "grey",
+        mistakes: 0,
+        elapsedSec: 0,
+        paused: false,
+        won: false,
+        gameOver: false,
+        undoStack: [],
+        settings: { ...DEFAULT_SETTINGS },
+        activeHint: null
+      };
+
+      let timerHandle = null;
+      let toastHandle = null;
+
+      // ---- DOM refs ----
+      const boardEl = document.getElementById("board");
+      const numpadEl = document.getElementById("numpad");
+      const diffLabelEl = document.getElementById("diff-label");
+      const mistakesLabelEl = document.getElementById("mistakes-label");
+      const timerLabelEl = document.getElementById("timer-label");
+      const btnUndo = document.getElementById("btn-undo");
+      const btnErase = document.getElementById("btn-erase");
+      const btnNotes = document.getElementById("btn-notes");
+      const notesBadgeEl = document.getElementById("notes-badge");
+      const btnHint = document.getElementById("btn-hint");
+      const btnPause = document.getElementById("btn-pause");
+      const btnTheme = document.getElementById("btn-theme");
+      const btnClearColor = document.getElementById("btn-clear-color");
+      const boardOverlay = document.getElementById("board-overlay");
+      const overlayTitle = document.getElementById("overlay-title");
+      const overlaySub = document.getElementById("overlay-sub");
+      const btnOverlayAction = document.getElementById("btn-overlay-action");
+      const hintCard = document.getElementById("hint-card");
+      const hintBadge = document.getElementById("hint-badge");
+      const hintTitle = document.getElementById("hint-title");
+      const hintBody = document.getElementById("hint-body");
+      const btnHintApply = document.getElementById("btn-hint-apply");
+      const toastEl = document.getElementById("toast");
+
+      const cellEls = [];
+      const numBtnEls = [];
+
+      // ---- Build DOM once ----
+      function initBoardDOM() {
+        boardEl.innerHTML = "";
+        for (let i = 0; i < 81; i++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cell";
+          btn.dataset.index = String(i);
+          const r = rowOf(i), c = colOf(i);
+          if (c === 2 || c === 5) btn.classList.add("box-right");
+          if (r === 2 || r === 5) btn.classList.add("box-bottom");
+          btn.setAttribute("aria-label", `Row ${r + 1} Column ${c + 1}`);
+
+          const digitSpan = document.createElement("span");
+          digitSpan.className = "cell-digit";
+          btn.appendChild(digitSpan);
+
+          const notesGrid = document.createElement("div");
+          notesGrid.className = "notes-grid";
+          for (let d = 1; d <= 9; d++) {
+            const slot = document.createElement("span");
+            slot.className = "note-slot";
+            notesGrid.appendChild(slot);
+          }
+          btn.appendChild(notesGrid);
+
+          btn.addEventListener("click", () => {
+            if (state.paused || state.won || state.gameOver) return;
+            state.selected = i;
+            renderBoard();
+          });
+
+          boardEl.appendChild(btn);
+          cellEls.push(btn);
+        }
+      }
+
+      function initNumpadDOM() {
+        numpadEl.innerHTML = "";
+        for (let d = 1; d <= 9; d++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "num-btn";
+          btn.dataset.digit = String(d);
+          btn.innerHTML = `<span>${d}</span><span class="num-rem"></span>`;
+          btn.addEventListener("click", () => enterDigit(d));
+          numpadEl.appendChild(btn);
+          numBtnEls.push(btn);
+        }
+      }
+
+      function initDiffListDOM() {
+        const list = document.getElementById("diff-list");
+        list.innerHTML = "";
+        for (const d of DIFFICULTIES) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "diff-choice";
+          btn.dataset.diff = d.key;
+          btn.innerHTML = `<span>${d.label}</span><span class="diff-meta">${d.desc}</span>`;
+          btn.addEventListener("click", () => {
+            closeModal("modal-new");
+            startNewGame(d.key);
+          });
+          list.appendChild(btn);
+        }
+      }
+
+      // ---- Persistence ----
+      function saveState() {
+        try {
+          const payload = {
+            difficulty: state.difficulty,
+            board: state.board,
+            solution: state.solution,
+            givens: state.givens,
+            notes: state.notes,
+            selected: state.selected,
+            pencilMode: state.pencilMode,
+            activeColor: state.activeColor,
+            mistakes: state.mistakes,
+            elapsedSec: state.elapsedSec,
+            won: state.won,
+            gameOver: state.gameOver,
+            undoStack: state.undoStack.slice(-80),
+            settings: state.settings
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {
+          // Storage full or disabled; play continues normally in memory
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.board) || data.board.length !== 81) return false;
+          state.difficulty = data.difficulty || "medium";
+          state.board = data.board;
+          state.solution = data.solution;
+          state.givens = data.givens;
+          state.notes = data.notes && data.notes.grey
+            ? data.notes
+            : { grey: new Array(81).fill(0), green: new Array(81).fill(0), brown: new Array(81).fill(0) };
+          state.selected = typeof data.selected === "number" ? data.selected : 40;
+          state.pencilMode = Boolean(data.pencilMode);
+          state.activeColor = COLORS.includes(data.activeColor) ? data.activeColor : "grey";
+          state.mistakes = data.mistakes || 0;
+          state.elapsedSec = data.elapsedSec || 0;
+          state.won = Boolean(data.won);
+          state.gameOver = Boolean(data.gameOver);
+          state.undoStack = Array.isArray(data.undoStack) ? data.undoStack : [];
+          state.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+          state.paused = false;
+          state.activeHint = null;
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      // ---- Theme ----
+      function isDarkActive() {
+        if (state.settings.theme === "dark") return true;
+        if (state.settings.theme === "light") return false;
+        if (document.documentElement.classList.contains("dark")) return true;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+
+      function applyTheme() {
+        const dark = state.settings.theme === "dark" ||
+          (state.settings.theme === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        const meta = document.getElementById("meta-theme-color");
+        if (meta) meta.setAttribute("content", dark ? "#0f141c" : "#f6f4ef");
+        btnTheme.innerHTML = dark
+          ? `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
+          : `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+      }
+
+      // ---- Toast ----
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastHandle);
+        toastHandle = setTimeout(() => toastEl.classList.remove("show"), 1900);
+      }
+
+      // ---- Undo ----
+      function pushUndo() {
+        state.undoStack.push({
+          board: state.board.slice(),
+          notes: {
+            grey: state.notes.grey.slice(),
+            green: state.notes.green.slice(),
+            brown: state.notes.brown.slice()
+          },
+          mistakes: state.mistakes
+        });
+        if (state.undoStack.length > 100) state.undoStack.shift();
+      }
+
+      function undo() {
+        if (state.paused || state.won || state.gameOver || state.undoStack.length === 0) return;
+        const snap = state.undoStack.pop();
+        state.board = snap.board;
+        state.notes = snap.notes;
+        state.mistakes = snap.mistakes;
+        state.activeHint = null;
+        renderAll();
+        saveState();
+      }
+
+      // ---- Timer ----
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+
+      function startTimer() {
+        clearInterval(timerHandle);
+        timerHandle = setInterval(() => {
+          if (!state.paused && !state.won && !state.gameOver && !document.hidden) {
+            state.elapsedSec++;
+            timerLabelEl.textContent = formatTime(state.elapsedSec);
+            if (state.elapsedSec % 5 === 0) saveState();
+          }
+        }, 1000);
+      }
+
+      function togglePause() {
+        if (state.won || state.gameOver) return;
+        state.paused = !state.paused;
+        renderAll();
+      }
+
+      // ---- Gameplay ----
+      function startNewGame(diffKey) {
+        state.difficulty = diffKey;
+        const { puzzle, solution, givens } = generatePuzzle(diffKey);
+        state.board = puzzle;
+        state.solution = solution;
+        state.givens = givens;
+        state.notes = {
+          grey: new Array(81).fill(0),
+          green: new Array(81).fill(0),
+          brown: new Array(81).fill(0)
+        };
+        state.mistakes = 0;
+        state.elapsedSec = 0;
+        state.paused = false;
+        state.won = false;
+        state.gameOver = false;
+        state.undoStack = [];
+        state.activeHint = null;
+        // Select first empty cell
+        const firstEmpty = state.board.findIndex((v) => v === 0);
+        state.selected = firstEmpty >= 0 ? firstEmpty : 0;
+
+        renderAll();
+        saveState();
+        const cfg = DIFFICULTIES.find((d) => d.key === diffKey);
+        showToast(`New ${cfg ? cfg.label : ""} puzzle ready`);
+      }
+
+      function restartCurrentPuzzle() {
+        state.board = state.board.map((v, i) => (state.givens[i] ? v : 0));
+        state.notes = {
+          grey: new Array(81).fill(0),
+          green: new Array(81).fill(0),
+          brown: new Array(81).fill(0)
+        };
+        state.mistakes = 0;
+        state.elapsedSec = 0;
+        state.paused = false;
+        state.won = false;
+        state.gameOver = false;
+        state.undoStack = [];
+        state.activeHint = null;
+        renderAll();
+        saveState();
+        showToast("Puzzle restarted");
+      }
+
+      function clearCellNotes(idx) {
+        for (const c of COLORS) state.notes[c][idx] = 0;
+      }
+
+      function countPlacedCorrect(digit) {
+        let count = 0;
+        for (let i = 0; i < 81; i++) {
+          if (state.board[i] === digit && state.board[i] === state.solution[i]) count++;
+        }
+        return count;
+      }
+
+      function countPlacedVisible(digit) {
+        let count = 0;
+        for (let i = 0; i < 81; i++) {
+          if (state.board[i] === digit) count++;
+        }
+        return count;
+      }
+
+      function getRemainingForDigit(digit) {
+        return Math.max(0, 9 - (state.settings.autoCheck ? countPlacedCorrect(digit) : countPlacedVisible(digit)));
+      }
+
+      function enterDigit(d) {
+        if (state.paused || state.won || state.gameOver) return;
+        const idx = state.selected;
+        if (idx < 0 || idx >= 81) return;
+        if (state.givens[idx]) return;
+
+        // Pencil mark mode
+        if (state.pencilMode) {
+          if (state.board[idx] !== 0) return;
+          pushUndo();
+          const m = bit(d);
+          const color = state.activeColor;
+          if (state.notes[color][idx] & m) {
+            state.notes[color][idx] &= ~m;
+          } else {
+            // Move digit into the active color so marks never overlap
+            for (const c of COLORS) state.notes[c][idx] &= ~m;
+            state.notes[color][idx] |= m;
+          }
+          state.activeHint = null;
+          renderAll();
+          saveState();
+          return;
+        }
+
+        // Final number mode
+        if (state.board[idx] === d) {
+          // Pressing same digit clears it
+          pushUndo();
+          state.board[idx] = 0;
+          state.activeHint = null;
+          renderAll();
+          saveState();
+          return;
+        }
+
+        pushUndo();
+        const prevCorrectCount = countPlacedCorrect(d);
+        state.board[idx] = d;
+        clearCellNotes(idx);
+        state.activeHint = null;
+
+        const isWrong = d !== state.solution[idx];
+
+        if (state.settings.autoCheck && isWrong) {
+          state.mistakes++;
+          renderAll();
+          animateCell(idx, "shake");
+          if (state.settings.mistakeLimit && state.mistakes >= 3) {
+            state.gameOver = true;
+            renderOverlay();
+            showToast("3 mistakes reached");
+          } else {
+            showToast("Not the right number");
+          }
+          saveState();
+          return;
+        }
+
+        // Correct placement (or auto-check off): remove matching pencil marks in peers
+        if (state.settings.autoRemoveNotes && (!state.settings.autoCheck || !isWrong)) {
+          const m = bit(d);
+          for (const p of PEERS[idx]) {
+            for (const c of COLORS) state.notes[c][p] &= ~m;
+          }
+        }
+
+        renderAll();
+        animateCell(idx, "pop");
+
+        // Celebrate digit completion
+        if (!isWrong && prevCorrectCount === 8 && countPlacedCorrect(d) === 9) {
+          for (let i = 0; i < 81; i++) {
+            if (state.board[i] === d) animateCell(i, "celebrate");
+          }
+          showToast(`All ${d}s complete!`);
+        }
+
+        checkWin();
+        saveState();
+      }
+
+      function eraseSelected() {
+        if (state.paused || state.won || state.gameOver) return;
+        const idx = state.selected;
+        if (idx < 0 || state.givens[idx]) return;
+        const hasNotes = COLORS.some((c) => state.notes[c][idx] !== 0);
+        if (state.board[idx] === 0 && !hasNotes) return;
+
+        pushUndo();
+        state.board[idx] = 0;
+        clearCellNotes(idx);
+        state.activeHint = null;
+        renderAll();
+        saveState();
+      }
+
+      function clearActiveColorNotes() {
+        if (state.paused || state.won || state.gameOver) return;
+        const color = state.activeColor;
+        let removed = 0;
+        for (let i = 0; i < 81; i++) {
+          if (state.notes[color][i] !== 0) removed += popcount(state.notes[color][i]);
+        }
+        if (removed === 0) return;
+
+        pushUndo();
+        for (let i = 0; i < 81; i++) state.notes[color][i] = 0;
+        state.activeHint = null;
+        renderAll();
+        saveState();
+        showToast(`Cleared ${removed} ${COLOR_LABELS[color].toLowerCase()} mark${removed === 1 ? "" : "s"}`);
+      }
+
+      function autoFillGreyCandidates() {
+        if (state.paused || state.won || state.gameOver) return;
+        pushUndo();
+        let added = 0;
+        for (let i = 0; i < 81; i++) {
+          if (state.board[i] !== 0) {
+            state.notes.grey[i] = 0;
+            continue;
+          }
+          const mask = getCandidatesForCell(i, false);
+          // Keep digits already marked green/brown untouched
+          const otherColors = state.notes.green[i] | state.notes.brown[i];
+          const nextGrey = mask & ~otherColors;
+          if (nextGrey !== state.notes.grey[i]) added++;
+          state.notes.grey[i] = nextGrey;
+        }
+        renderAll();
+        saveState();
+        showToast(added > 0 ? "Filled grey candidates" : "Grey candidates already up to date");
+      }
+
+      function animateCell(idx, cls) {
+        const el = cellEls[idx];
+        if (!el) return;
+        el.classList.remove("pop", "shake", "celebrate");
+        void el.offsetWidth;
+        el.classList.add(cls);
+      }
+
+      function checkWin() {
+        for (let i = 0; i < 81; i++) {
+          if (state.board[i] !== state.solution[i]) return;
+        }
+        state.won = true;
+        renderAll();
+        const cfg = DIFFICULTIES.find((d) => d.key === state.difficulty);
+        document.getElementById("win-diff").textContent = cfg ? cfg.label : state.difficulty;
+        document.getElementById("win-time").textContent = formatTime(state.elapsedSec);
+        document.getElementById("win-mistakes").textContent = String(state.mistakes);
+        openModal("modal-win");
+      }
+
+      // ---- Hint Engine ----
+      function getCandidatesForCell(idx, useSolutionFiltered = true) {
+        if (state.board[idx] !== 0) return 0;
+        let used = 0;
+        for (const p of PEERS[idx]) {
+          const v = state.board[p];
+          if (v !== 0 && (!useSolutionFiltered || v === state.solution[p])) {
+            used |= bit(v);
+          }
+        }
+        return ALL_DIGITS & ~used;
+      }
+
+      function findBestHint() {
+        // 1. Check if any filled non-given cell is wrong
+        for (let i = 0; i < 81; i++) {
+          if (!state.givens[i] && state.board[i] !== 0 && state.board[i] !== state.solution[i]) {
+            return {
+              kind: "mistake",
+              badge: "Check",
+              title: `Incorrect number at ${cellName(i)}`,
+              body: `The ${state.board[i]} in ${cellName(i)} doesn't match the unique solution. Clear it to get back on track.`,
+              target: i,
+              peers: [],
+              elimCells: [],
+              digit: 0
+            };
+          }
+        }
+
+        const cands = Array.from({ length: 81 }, (_, i) => getCandidatesForCell(i, true));
+
+        // 2. Naked Single
+        for (let i = 0; i < 81; i++) {
+          if (state.board[i] !== 0) continue;
+          if (popcount(cands[i]) === 1) {
+            const d = maskDigits(cands[i])[0];
+            return {
+              kind: "place",
+              badge: "Naked Single",
+              title: `Only ${d} fits in ${cellName(i)}`,
+              body: `Every other digit (1–9) already appears in ${cellName(i)}'s row, column, or 3×3 box. So ${cellName(i)} must be ${d}.`,
+              target: i,
+              peers: PEERS[i],
+              elimCells: [],
+              digit: d
+            };
+          }
+        }
+
+        // 3. Hidden Single
+        for (const unit of UNITS) {
+          for (let d = 1; d <= 9; d++) {
+            const m = bit(d);
+            let placed = false;
+            const spots = [];
+            for (const idx of unit.cells) {
+              if (state.board[idx] === d) { placed = true; break; }
+              if (state.board[idx] === 0 && (cands[idx] & m)) spots.push(idx);
+            }
+            if (!placed && spots.length === 1) {
+              const target = spots[0];
+              return {
+                kind: "place",
+                badge: "Hidden Single",
+                title: `${unit.name} needs a ${d} at ${cellName(target)}`,
+                body: `Within ${unit.name}, ${cellName(target)} is the only cell where ${d} can legally go.`,
+                target,
+                peers: unit.cells.filter((x) => x !== target),
+                elimCells: [],
+                digit: d
+              };
+            }
+          }
+        }
+
+        // 4. Pointing Pair / Triple (only if it eliminates existing user pencil marks)
+        for (let b = 0; b < 9; b++) {
+          const boxUnit = UNITS.find((u) => u.type === "box" && u.index === b);
+          for (let d = 1; d <= 9; d++) {
+            const m = bit(d);
+            const spots = boxUnit.cells.filter((idx) => state.board[idx] === 0 && (cands[idx] & m));
+            if (spots.length < 2 || spots.length > 3) continue;
+
+            const rows = new Set(spots.map(rowOf));
+            const cols = new Set(spots.map(colOf));
+
+            if (rows.size === 1) {
+              const r = [...rows][0];
+              const elim = [];
+              for (let c = 0; c < 9; c++) {
+                const idx = r * 9 + c;
+                if (boxOf(idx) === b || state.board[idx] !== 0) continue;
+                const hasNote = COLORS.some((col) => (state.notes[col][idx] & m) !== 0);
+                if (hasNote) elim.push(idx);
+              }
+              if (elim.length > 0) {
+                return {
+                  kind: "eliminate",
+                  badge: "Pointing Pair",
+                  title: `Locked ${d} in Box ${b + 1}, Row ${r + 1}`,
+                  body: `In Box ${b + 1}, ${d} can only go in Row ${r + 1}. You can remove ${d} from the highlighted cells in Row ${r + 1} outside that box.`,
+                  target: spots[0],
+                  peers: spots,
+                  elimCells: elim,
+                  digit: d
+                };
+              }
+            }
+
+            if (cols.size === 1) {
+              const c = [...cols][0];
+              const elim = [];
+              for (let r = 0; r < 9; r++) {
+                const idx = r * 9 + c;
+                if (boxOf(idx) === b || state.board[idx] !== 0) continue;
+                const hasNote = COLORS.some((col) => (state.notes[col][idx] & m) !== 0);
+                if (hasNote) elim.push(idx);
+              }
+              if (elim.length > 0) {
+                return {
+                  kind: "eliminate",
+                  badge: "Pointing Pair",
+                  title: `Locked ${d} in Box ${b + 1}, Column ${c + 1}`,
+                  body: `In Box ${b + 1}, ${d} can only go in Column ${c + 1}. You can remove ${d} from the highlighted cells in Column ${c + 1} outside that box.`,
+                  target: spots[0],
+                  peers: spots,
+                  elimCells: elim,
+                  digit: d
+                };
+              }
+            }
+          }
+        }
+
+        // 5. Fallback: Reveal the empty cell with fewest remaining candidates
+        let bestIdx = -1;
+        let bestCnt = 10;
+        for (let i = 0; i < 81; i++) {
+          if (state.board[i] !== 0) continue;
+          const cnt = popcount(cands[i]);
+          if (cnt < bestCnt) {
+            bestCnt = cnt;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx === -1) return null;
+
+        const d = state.solution[bestIdx];
+        return {
+          kind: "place",
+          badge: "Direct Hint",
+          title: `Place ${d} in ${cellName(bestIdx)}`,
+          body: `No simple single is left on the board. Try placing ${d} at ${cellName(bestIdx)}—or use Green pencil marks to test branches from here.`,
+          target: bestIdx,
+          peers: [],
+          elimCells: [],
+          digit: d
+        };
+      }
+
+      function requestHint() {
+        if (state.paused || state.won || state.gameOver) return;
+        const hint = findBestHint();
+        if (!hint) return;
+        state.activeHint = hint;
+        state.selected = hint.target;
+        renderAll();
+      }
+
+      function applyHint() {
+        const h = state.activeHint;
+        if (!h) return;
+        pushUndo();
+
+        if (h.kind === "mistake") {
+          state.board[h.target] = 0;
+          state.activeHint = null;
+          renderAll();
+          saveState();
+          return;
+        }
+
+        if (h.kind === "eliminate") {
+          const m = bit(h.digit);
+          for (const idx of h.elimCells) {
+            for (const c of COLORS) state.notes[c][idx] &= ~m;
+          }
+          state.activeHint = null;
+          renderAll();
+          saveState();
+          showToast(`Removed ${h.digit} from ${h.elimCells.length} cell${h.elimCells.length === 1 ? "" : "s"}`);
+          return;
+        }
+
+        if (h.kind === "place") {
+          state.board[h.target] = h.digit;
+          clearCellNotes(h.target);
+          if (state.settings.autoRemoveNotes) {
+            const m = bit(h.digit);
+            for (const p of PEERS[h.target]) {
+              for (const c of COLORS) state.notes[c][p] &= ~m;
+            }
+          }
+          const idx = h.target;
+          state.activeHint = null;
+          renderAll();
+          animateCell(idx, "pop");
+          checkWin();
+          saveState();
+        }
+      }
+
+      // ---- Rendering ----
+      function renderStatus() {
+        const cfg = DIFFICULTIES.find((d) => d.key === state.difficulty);
+        diffLabelEl.textContent = cfg ? cfg.label : state.difficulty;
+        mistakesLabelEl.textContent = state.settings.mistakeLimit ? `${state.mistakes}/3` : `${state.mistakes}`;
+        mistakesLabelEl.classList.toggle("danger", state.mistakes > 0 && state.settings.mistakeLimit && state.mistakes >= 2);
+        timerLabelEl.textContent = formatTime(state.elapsedSec);
+
+        btnPause.innerHTML = state.paused
+          ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`
+          : `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+        btnPause.title = state.paused ? "Resume game" : "Pause game";
+      }
+
+      function renderBoard() {
+        const sel = state.selected;
+        const selVal = sel >= 0 ? state.board[sel] : 0;
+        const selRow = sel >= 0 ? rowOf(sel) : -1;
+        const selCol = sel >= 0 ? colOf(sel) : -1;
+        const selBox = sel >= 0 ? boxOf(sel) : -1;
+        const h = state.activeHint;
+        const hintPeerSet = h ? new Set(h.peers) : null;
+        const hintElimSet = h ? new Set(h.elimCells) : null;
+
+        for (let i = 0; i < 81; i++) {
+          const el = cellEls[i];
+          const val = state.board[i];
+          const isGiven = state.givens[i];
+          const isSelected = i === sel && !state.paused;
+          const isError = state.settings.autoCheck && !isGiven && val !== 0 && val !== state.solution[i];
+          const isPeer = !state.paused && sel >= 0 && (rowOf(i) === selRow || colOf(i) === selCol || boxOf(i) === selBox);
+          const isSame = !state.paused && state.settings.highlightMatching && selVal !== 0 && val === selVal;
+
+          el.classList.toggle("given", isGiven);
+          el.classList.toggle("selected", isSelected);
+          el.classList.toggle("peer", isPeer && !isSelected);
+          el.classList.toggle("same", isSame && !isSelected);
+          el.classList.toggle("error", isError);
+          el.classList.toggle("hint-target", Boolean(h && h.target === i));
+          el.classList.toggle("hint-peer", Boolean(hintPeerSet && hintPeerSet.has(i) && h.target !== i));
+          el.classList.toggle("hint-elim", Boolean(hintElimSet && hintElimSet.has(i)));
+
+          const digitSpan = el.children[0];
+          const notesGrid = el.children[1];
+
+          if (val !== 0) {
+            digitSpan.textContent = String(val);
+            notesGrid.style.display = "none";
+          } else {
+            digitSpan.textContent = "";
+            notesGrid.style.display = "grid";
+            const gMask = state.notes.grey[i];
+            const grMask = state.notes.green[i];
+            const bMask = state.notes.brown[i];
+            const hasAny = gMask | grMask | bMask;
+
+            for (let d = 1; d <= 9; d++) {
+              const slot = notesGrid.children[d - 1];
+              const m = bit(d);
+              if (!hasAny) {
+                slot.textContent = "";
+                slot.className = "note-slot";
+                continue;
+              }
+              let colorCls = "";
+              if (grMask & m) colorCls = "green";
+              else if (bMask & m) colorCls = "brown";
+              else if (gMask & m) colorCls = "grey";
+
+              if (colorCls) {
+                slot.textContent = String(d);
+                const sameNote = state.settings.highlightMatching && selVal === d && !state.paused;
+                const isElimNote = Boolean(hintElimSet && hintElimSet.has(i) && h.kind === "eliminate" && h.digit === d);
+                slot.className = `note-slot ${colorCls}${sameNote ? " same-note" : ""}${isElimNote ? " elim-note" : ""}`;
+              } else {
+                slot.textContent = "";
+                slot.className = "note-slot";
+              }
+            }
+          }
+        }
+      }
+
+      function renderControls() {
+        btnUndo.disabled = state.undoStack.length === 0 || state.paused || state.won || state.gameOver;
+        btnErase.disabled = state.paused || state.won || state.gameOver || state.selected < 0 || state.givens[state.selected];
+        btnHint.disabled = state.paused || state.won || state.gameOver;
+
+        btnNotes.classList.toggle("active", state.pencilMode);
+        COLORS.forEach((c) => btnNotes.classList.toggle(`color-${c}`, state.pencilMode && state.activeColor === c));
+        notesBadgeEl.textContent = state.pencilMode ? COLOR_LABELS[state.activeColor].toUpperCase() : "OFF";
+
+        // Update 3-color pencil counts
+        let activeCount = 0;
+        for (const c of COLORS) {
+          let total = 0;
+          for (let i = 0; i < 81; i++) if (state.notes[c][i]) total += popcount(state.notes[c][i]);
+          document.getElementById(`count-${c}`).textContent = String(total);
+          const pill = document.getElementById(`pill-${c}`);
+          pill.classList.toggle("selected", state.activeColor === c);
+          if (c === state.activeColor) activeCount = total;
+        }
+        btnClearColor.disabled = activeCount === 0 || state.paused || state.won || state.gameOver;
+        btnClearColor.textContent = activeCount > 0 ? `Clear ${COLOR_LABELS[state.activeColor]}` : "Clear";
+      }
+
+      function renderNumpad() {
+        for (let d = 1; d <= 9; d++) {
+          const btn = numBtnEls[d - 1];
+          const rem = getRemainingForDigit(d);
+          const shouldHide = state.settings.hideSolved && rem === 0;
+          btn.classList.toggle("hidden-num", shouldHide);
+          btn.classList.toggle("pencil-grey", state.pencilMode && state.activeColor === "grey");
+          btn.classList.toggle("pencil-green", state.pencilMode && state.activeColor === "green");
+          btn.classList.toggle("pencil-brown", state.pencilMode && state.activeColor === "brown");
+
+          const remEl = btn.querySelector(".num-rem");
+          remEl.textContent = state.settings.showRemaining && rem > 0 ? `${rem} left` : "";
+        }
+      }
+
+      function renderHintCard() {
+        const h = state.activeHint;
+        if (!h || state.paused || state.won || state.gameOver) {
+          hintCard.classList.add("hidden");
+          return;
+        }
+        hintCard.classList.remove("hidden");
+        hintBadge.textContent = h.badge;
+        hintTitle.textContent = h.title;
+        hintBody.textContent = h.body;
+        btnHintApply.textContent = h.kind === "mistake" ? "Clear Cell" : h.kind === "eliminate" ? "Remove Notes" : `Place ${h.digit}`;
+      }
+
+      function renderOverlay() {
+        if (state.paused) {
+          boardOverlay.classList.remove("hidden");
+          overlayTitle.textContent = "Paused";
+          overlaySub.textContent = "Your board, timer, and 3-color pencil marks are saved offline.";
+          btnOverlayAction.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+          btnOverlayAction.setAttribute("aria-label", "Resume game");
+          return;
+        }
+        if (state.gameOver) {
+          boardOverlay.classList.remove("hidden");
+          overlayTitle.textContent = "Game Over";
+          overlaySub.textContent = "You reached 3 mistakes. Start a fresh puzzle or switch off the mistake limit in Settings.";
+          btnOverlayAction.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+          btnOverlayAction.setAttribute("aria-label", "Restart puzzle");
+          return;
+        }
+        boardOverlay.classList.add("hidden");
+      }
+
+      function renderSettingsSwitches() {
+        document.getElementById("sw-autocheck").classList.toggle("on", state.settings.autoCheck);
+        document.getElementById("sw-mistakelimit").classList.toggle("on", state.settings.mistakeLimit);
+        document.getElementById("sw-hidesolved").classList.toggle("on", state.settings.hideSolved);
+        document.getElementById("sw-showrem").classList.toggle("on", state.settings.showRemaining);
+        document.getElementById("sw-autoremove").classList.toggle("on", state.settings.autoRemoveNotes);
+        document.getElementById("sw-highlight").classList.toggle("on", state.settings.highlightMatching);
+      }
+
+      function renderAll() {
+        renderStatus();
+        renderBoard();
+        renderControls();
+        renderNumpad();
+        renderHintCard();
+        renderOverlay();
+      }
+
+      // ---- Modals ----
+      function openModal(id) {
+        if (id === "modal-new") {
+          document.querySelectorAll("#diff-list .diff-choice").forEach((el) => {
+            el.classList.toggle("current", el.dataset.diff === state.difficulty);
+          });
+        }
+        if (id === "modal-settings") renderSettingsSwitches();
+        document.getElementById(id).classList.remove("hidden");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add("hidden");
+      }
+
+      // ---- Wire Events ----
+      document.getElementById("btn-new").addEventListener("click", () => openModal("modal-new"));
+      document.getElementById("btn-diff-pill").addEventListener("click", () => openModal("modal-new"));
+      document.getElementById("btn-settings").addEventListener("click", () => openModal("modal-settings"));
+      document.getElementById("btn-restart-same").addEventListener("click", () => {
+        closeModal("modal-new");
+        restartCurrentPuzzle();
+      });
+      document.getElementById("btn-win-new").addEventListener("click", () => {
+        closeModal("modal-win");
+        openModal("modal-new");
+      });
+
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+        bd.addEventListener("click", (e) => {
+          if (e.target === bd) bd.classList.add("hidden");
+        });
+      });
+
+      btnTheme.addEventListener("click", () => {
+        state.settings.theme = isDarkActive() ? "light" : "dark";
+        applyTheme();
+        saveState();
+      });
+
+      btnPause.addEventListener("click", togglePause);
+      btnOverlayAction.addEventListener("click", () => {
+        if (state.gameOver) restartCurrentPuzzle();
+        else togglePause();
+      });
+
+      btnUndo.addEventListener("click", undo);
+      btnErase.addEventListener("click", eraseSelected);
+      btnNotes.addEventListener("click", () => {
+        state.pencilMode = !state.pencilMode;
+        renderControls();
+        renderNumpad();
+        saveState();
+      });
+      btnHint.addEventListener("click", requestHint);
+      btnHintApply.addEventListener("click", applyHint);
+      document.getElementById("btn-hint-close").addEventListener("click", () => {
+        state.activeHint = null;
+        renderAll();
+      });
+      document.getElementById("btn-hint-dismiss").addEventListener("click", () => {
+        state.activeHint = null;
+        renderAll();
+      });
+
+      COLORS.forEach((c) => {
+        document.getElementById(`pill-${c}`).addEventListener("click", () => {
+          state.activeColor = c;
+          state.pencilMode = true;
+          renderControls();
+          renderNumpad();
+          saveState();
+        });
+      });
+
+      btnClearColor.addEventListener("click", clearActiveColorNotes);
+
+      // Settings switches
+      function bindSwitch(id, key) {
+        document.getElementById(id).addEventListener("click", () => {
+          state.settings[key] = !state.settings[key];
+          if (key === "mistakeLimit" && !state.settings.mistakeLimit && state.gameOver) {
+            state.gameOver = false;
+          }
+          renderSettingsSwitches();
+          renderAll();
+          saveState();
+        });
+      }
+      bindSwitch("sw-autocheck", "autoCheck");
+      bindSwitch("sw-mistakelimit", "mistakeLimit");
+      bindSwitch("sw-hidesolved", "hideSolved");
+      bindSwitch("sw-showrem", "showRemaining");
+      bindSwitch("sw-autoremove", "autoRemoveNotes");
+      bindSwitch("sw-highlight", "highlightMatching");
+
+      document.getElementById("btn-autofill-grey").addEventListener("click", () => {
+        closeModal("modal-settings");
+        autoFillGreyCandidates();
+      });
+
+      // Keyboard controls
+      document.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+
+        if (e.key === "Escape") {
+          document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => m.classList.add("hidden"));
+          if (state.activeHint) {
+            state.activeHint = null;
+            renderAll();
+          }
+          return;
+        }
+
+        if (!document.querySelector(".modal-backdrop:not(.hidden)")) {
+          if (e.key === " ") {
+            e.preventDefault();
+            togglePause();
+            return;
+          }
+          if (state.paused || state.won || state.gameOver) return;
+
+          if (e.key >= "1" && e.key <= "9") {
+            enterDigit(Number(e.key));
+            return;
+          }
+          if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+            eraseSelected();
+            return;
+          }
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            state.selected = (state.selected - 9 + 81) % 81;
+            renderBoard();
+            return;
+          }
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            state.selected = (state.selected + 9) % 81;
+            renderBoard();
+            return;
+          }
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            const r = rowOf(state.selected), c = colOf(state.selected);
+            state.selected = r * 9 + ((c + 8) % 9);
+            renderBoard();
+            return;
+          }
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            const r = rowOf(state.selected), c = colOf(state.selected);
+            state.selected = r * 9 + ((c + 1) % 9);
+            renderBoard();
+            return;
+          }
+          const lower = e.key.toLowerCase();
+          if (lower === "p" || lower === "n") {
+            state.pencilMode = !state.pencilMode;
+            renderControls();
+            renderNumpad();
+            saveState();
+            return;
+          }
+          if (lower === "c") {
+            const nextIdx = (COLORS.indexOf(state.activeColor) + 1) % COLORS.length;
+            state.activeColor = COLORS[nextIdx];
+            state.pencilMode = true;
+            renderControls();
+            renderNumpad();
+            saveState();
+            showToast(`${COLOR_LABELS[state.activeColor]} pencil`);
+            return;
+          }
+          if (lower === "z") {
+            e.preventDefault();
+            undo();
+            return;
+          }
+          if (lower === "h") {
+            requestHint();
+          }
+        }
+      });
+
+      if (window.matchMedia) {
+        const mq = window.matchMedia("(prefers-color-scheme: dark)");
+        if (mq.addEventListener) mq.addEventListener("change", () => { if (state.settings.theme === "auto") applyTheme(); });
+      }
+
+      // ---- PWA: Service Worker & Install Prompt ----
+      let deferredInstallPrompt = null;
+      const btnInstallApp = document.getElementById("btn-install-app");
+      const installHintEl = document.getElementById("install-hint");
+      const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+      if (!isStandalone && installHintEl) {
+        installHintEl.style.display = "block";
+      }
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (btnInstallApp) btnInstallApp.style.display = "flex";
+        if (installHintEl) installHintEl.style.display = "none";
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        if (btnInstallApp) btnInstallApp.style.display = "none";
+        if (installHintEl) installHintEl.style.display = "none";
+        showToast("Sudoku installed offline!");
+      });
+
+      if (btnInstallApp) {
+        btnInstallApp.addEventListener("click", async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          btnInstallApp.style.display = "none";
+          closeModal("modal-settings");
+        });
+      }
+
+      if (
+        "serviceWorker" in navigator &&
+        (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
+      ) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+
+      // ---- Boot ----
+      initBoardDOM();
+      initNumpadDOM();
+      initDiffListDOM();
+
+      if (!loadState()) {
+        applyTheme();
+        startNewGame("medium");
+      } else {
+        applyTheme();
+        renderAll();
+      }
+      startTimer();
+    })();
+  </script>
+</body>
+</html>
