@@ -1,4 +1,4 @@
-const CACHE_NAME = "quiet-sudoku-v1";
+const CACHE_NAME = "quiet-sudoku-v2";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
