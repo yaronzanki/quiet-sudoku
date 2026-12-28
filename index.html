@@ -1127,6 +1127,88 @@
       color: var(--text-muted);
     }
 
+    .win-score-hero {
+      background: var(--surface-muted);
+      border-radius: var(--radius-md);
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .win-score-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .best-badge {
+      font-size: 0.62rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--success-bg);
+      color: var(--success);
+      letter-spacing: 0.04em;
+    }
+
+    .best-badge.hidden {
+      display: none;
+    }
+
+    .win-score-value {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-breakdown {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-muted);
+    }
+
+    .score-row strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .score-row.bonus strong {
+      color: var(--success);
+    }
+
+    .score-row.penalty strong {
+      color: var(--danger);
+    }
+
+    .win-best-line {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
     @media (max-width: 400px) {
       .app {
         padding: 8px 8px 22px;
@@ -1379,12 +1461,20 @@
         </button>
       </div>
       <div class="modal-body" style="text-align:center;">
-        <p class="overlay-sub" style="max-width:none;">Clean finish—no ads, all yours.</p>
+        <div class="win-score-hero">
+          <div class="win-score-label">
+            <span>Score</span>
+            <span class="best-badge hidden" id="win-new-best">New Best</span>
+          </div>
+          <div class="win-score-value" id="win-score">0</div>
+        </div>
+        <div class="score-breakdown" id="win-breakdown"></div>
         <div class="win-stats">
           <div class="win-box"><strong id="win-diff">Medium</strong><span>Difficulty</span></div>
           <div class="win-box"><strong id="win-time">00:00</strong><span>Time</span></div>
           <div class="win-box"><strong id="win-mistakes">0</strong><span>Mistakes</span></div>
         </div>
+        <div class="win-best-line" id="win-best-line"></div>
         <button class="new-btn" id="btn-win-new" style="height:40px;margin-top:4px;">Play Another Puzzle</button>
       </div>
     </div>
@@ -1397,6 +1487,7 @@
       "use strict";
 
       const STORAGE_KEY = "offline_sudoku_v1";
+      const STATS_KEY = "quiet_sudoku_stats_v1";
       const COLORS = ["grey", "green", "brown"];
       const COLOR_LABELS = { grey: "Grey", green: "Green", brown: "Brown" };
 
@@ -1407,6 +1498,42 @@
         { key: "expert", label: "Expert", clues: 26, desc: "Tricky · ~26 clues" },
         { key: "master", label: "Master", clues: 23, desc: "Minimal · ~23 clues" }
       ];
+
+      const SCORE_CONFIG = {
+        easy:   { base: 1000, parSec: 300,  timeBonusCap: 500,  errorPenalty: 150 },
+        medium: { base: 2000, parSec: 600,  timeBonusCap: 1000, errorPenalty: 300 },
+        hard:   { base: 3500, parSec: 900,  timeBonusCap: 1500, errorPenalty: 525 },
+        expert: { base: 5500, parSec: 1200, timeBonusCap: 2000, errorPenalty: 825 },
+        master: { base: 8000, parSec: 1500, timeBonusCap: 2500, errorPenalty: 1200 }
+      };
+
+      function calculateScore(diffKey, elapsedSec, mistakes) {
+        const cfg = SCORE_CONFIG[diffKey] || SCORE_CONFIG.medium;
+        const safeSec = Math.max(0, Math.floor(elapsedSec || 0));
+        const safeMistakes = Math.max(0, Math.floor(mistakes || 0));
+        const timeRatio = Math.max(0, 1 - safeSec / (cfg.parSec * 2));
+        const timeBonus = Math.round(cfg.timeBonusCap * timeRatio);
+        const cleanBonus = safeMistakes === 0 ? Math.round(cfg.base * 0.1) : 0;
+        const penalty = safeMistakes * cfg.errorPenalty;
+        const minScore = Math.round(cfg.base * 0.2);
+        const total = Math.max(minScore, cfg.base + timeBonus + cleanBonus - penalty);
+        return { base: cfg.base, timeBonus, cleanBonus, penalty, total };
+      }
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STATS_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveStats(stats) {
+        try {
+          localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+        } catch (_) {}
+      }
 
       const DEFAULT_SETTINGS = {
         autoCheck: true,
@@ -1855,8 +1982,7 @@
             grey: state.notes.grey.slice(),
             green: state.notes.green.slice(),
             brown: state.notes.brown.slice()
-          },
-          mistakes: state.mistakes
+          }
         });
         if (state.undoStack.length > 100) state.undoStack.shift();
       }
@@ -1866,7 +1992,6 @@
         const snap = state.undoStack.pop();
         state.board = snap.board;
         state.notes = snap.notes;
-        state.mistakes = snap.mistakes;
         state.activeHint = null;
         renderAll();
         saveState();
@@ -2014,13 +2139,14 @@
 
         if (state.settings.autoCheck && isWrong) {
           state.mistakes++;
-          renderAll();
-          animateCell(idx, "shake");
           if (state.settings.mistakeLimit && state.mistakes >= 3) {
             state.gameOver = true;
-            renderOverlay();
+            renderAll();
+            animateCell(idx, "shake");
             showToast("3 mistakes reached");
           } else {
+            renderAll();
+            animateCell(idx, "shake");
             showToast("Not the right number");
           }
           saveState();
@@ -2111,16 +2237,55 @@
         el.classList.add(cls);
       }
 
+      function renderWinModal(scoreData, isNewBest, diffStats) {
+        const cfg = DIFFICULTIES.find((d) => d.key === state.difficulty);
+        const fmt = (n) => n.toLocaleString();
+        document.getElementById("win-score").textContent = fmt(scoreData.total);
+        document.getElementById("win-new-best").classList.toggle("hidden", !isNewBest);
+        document.getElementById("win-diff").textContent = cfg ? cfg.label : state.difficulty;
+        document.getElementById("win-time").textContent = formatTime(state.elapsedSec);
+        document.getElementById("win-mistakes").textContent = String(state.mistakes);
+
+        const breakdownEl = document.getElementById("win-breakdown");
+        const rows = [
+          `<div class="score-row"><span>${cfg ? cfg.label : "Puzzle"} base</span><strong>+${fmt(scoreData.base)}</strong></div>`,
+          `<div class="score-row${scoreData.timeBonus > 0 ? " bonus" : ""}"><span>Time bonus</span><strong>+${fmt(scoreData.timeBonus)}</strong></div>`
+        ];
+        if (state.mistakes === 0) {
+          rows.push(`<div class="score-row bonus"><span>No-mistake bonus</span><strong>+${fmt(scoreData.cleanBonus)}</strong></div>`);
+        } else {
+          rows.push(`<div class="score-row penalty"><span>Errors (${state.mistakes})</span><strong>−${fmt(scoreData.penalty)}</strong></div>`);
+        }
+        breakdownEl.innerHTML = rows.join("");
+
+        const bestLine = document.getElementById("win-best-line");
+        if (diffStats && diffStats.wins > 0) {
+          bestLine.textContent = `Best: ${fmt(diffStats.bestScore)} · Best time: ${formatTime(diffStats.bestTime)} · Wins: ${diffStats.wins}`;
+        } else {
+          bestLine.textContent = "";
+        }
+      }
+
       function checkWin() {
+        if (state.won || state.gameOver) return;
         for (let i = 0; i < 81; i++) {
           if (state.board[i] !== state.solution[i]) return;
         }
         state.won = true;
+        const scoreData = calculateScore(state.difficulty, state.elapsedSec, state.mistakes);
+        const stats = loadStats();
+        const prev = stats[state.difficulty] || { bestScore: 0, bestTime: null, wins: 0 };
+        const isNewBest = scoreData.total > (prev.bestScore || 0);
+        const nextStats = {
+          bestScore: isNewBest ? scoreData.total : prev.bestScore,
+          bestTime: prev.bestTime === null ? state.elapsedSec : Math.min(prev.bestTime, state.elapsedSec),
+          wins: (prev.wins || 0) + 1
+        };
+        stats[state.difficulty] = nextStats;
+        saveStats(stats);
+
         renderAll();
-        const cfg = DIFFICULTIES.find((d) => d.key === state.difficulty);
-        document.getElementById("win-diff").textContent = cfg ? cfg.label : state.difficulty;
-        document.getElementById("win-time").textContent = formatTime(state.elapsedSec);
-        document.getElementById("win-mistakes").textContent = String(state.mistakes);
+        renderWinModal(scoreData, isNewBest, nextStats);
         openModal("modal-win");
       }
 
@@ -2522,8 +2687,18 @@
       // ---- Modals ----
       function openModal(id) {
         if (id === "modal-new") {
+          const stats = loadStats();
           document.querySelectorAll("#diff-list .diff-choice").forEach((el) => {
-            el.classList.toggle("current", el.dataset.diff === state.difficulty);
+            const key = el.dataset.diff;
+            el.classList.toggle("current", key === state.difficulty);
+            const cfg = DIFFICULTIES.find((d) => d.key === key);
+            const meta = el.querySelector(".diff-meta");
+            if (cfg && meta) {
+              const s = stats[key];
+              meta.textContent = s && s.bestScore
+                ? `Best ${s.bestScore.toLocaleString()} · ${formatTime(s.bestTime)}`
+                : cfg.desc;
+            }
           });
         }
         if (id === "modal-settings") renderSettingsSwitches();
