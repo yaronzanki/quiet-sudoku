@@ -1336,6 +1336,13 @@
           </div>
           <button class="switch" id="sw-highlight" role="switch" aria-label="Highlight matching digits"></button>
         </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>Keep screen awake</strong>
+            <span id="keepawake-desc">Prevent the display from dimming while playing</span>
+          </div>
+          <button class="switch" id="sw-keepawake" role="switch" aria-label="Keep screen awake"></button>
+        </div>
 
         <div class="divider"></div>
 
@@ -1408,6 +1415,7 @@
         showRemaining: false,
         autoRemoveNotes: true,
         highlightMatching: true,
+        keepAwake: true,
         theme: "auto" // auto | light | dark
       };
 
@@ -2490,6 +2498,15 @@
         document.getElementById("sw-showrem").classList.toggle("on", state.settings.showRemaining);
         document.getElementById("sw-autoremove").classList.toggle("on", state.settings.autoRemoveNotes);
         document.getElementById("sw-highlight").classList.toggle("on", state.settings.highlightMatching);
+        const keepAwakeSupported = "wakeLock" in navigator;
+        const swKeepAwake = document.getElementById("sw-keepawake");
+        const keepAwakeDesc = document.getElementById("keepawake-desc");
+        swKeepAwake.classList.toggle("on", keepAwakeSupported && state.settings.keepAwake);
+        swKeepAwake.disabled = !keepAwakeSupported;
+        swKeepAwake.style.opacity = keepAwakeSupported ? "" : "0.4";
+        if (!keepAwakeSupported && keepAwakeDesc) {
+          keepAwakeDesc.textContent = "Not supported in this browser";
+        }
       }
 
       function renderAll() {
@@ -2499,6 +2516,7 @@
         renderNumpad();
         renderHintCard();
         renderOverlay();
+        syncWakeLock();
       }
 
       // ---- Modals ----
@@ -2588,6 +2606,9 @@
           if (key === "mistakeLimit" && !state.settings.mistakeLimit && state.gameOver) {
             state.gameOver = false;
           }
+          if (key === "keepAwake") {
+            syncWakeLock();
+          }
           renderSettingsSwitches();
           renderAll();
           saveState();
@@ -2599,6 +2620,7 @@
       bindSwitch("sw-showrem", "showRemaining");
       bindSwitch("sw-autoremove", "autoRemoveNotes");
       bindSwitch("sw-highlight", "highlightMatching");
+      bindSwitch("sw-keepawake", "keepAwake");
 
       document.getElementById("btn-autofill-grey").addEventListener("click", () => {
         closeModal("modal-settings");
@@ -2759,6 +2781,50 @@
       }
       window.addEventListener("resize", sizeBoard);
       window.addEventListener("orientationchange", () => setTimeout(sizeBoard, 80));
+
+      // ---- Screen Wake Lock ----
+      let wakeLockSentinel = null;
+      let wakeLockBusy = false;
+
+      async function syncWakeLock() {
+        if (!("wakeLock" in navigator)) return;
+        const shouldHold =
+          state.settings.keepAwake &&
+          !document.hidden &&
+          !state.paused &&
+          !state.won &&
+          !state.gameOver;
+
+        if (shouldHold) {
+          if (wakeLockSentinel || wakeLockBusy) return;
+          wakeLockBusy = true;
+          try {
+            const sentinel = await navigator.wakeLock.request("screen");
+            sentinel.addEventListener("release", () => {
+              if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+            });
+            wakeLockSentinel = sentinel;
+            // Re-check in case state changed while awaiting request
+            if (!state.settings.keepAwake || document.hidden || state.paused || state.won || state.gameOver) {
+              sentinel.release().catch(() => {});
+              wakeLockSentinel = null;
+            }
+          } catch (_) {
+            // Silently ignore (e.g., Low Power Mode or battery saver rejects wake lock)
+            wakeLockSentinel = null;
+          } finally {
+            wakeLockBusy = false;
+          }
+        } else if (wakeLockSentinel) {
+          const s = wakeLockSentinel;
+          wakeLockSentinel = null;
+          s.release().catch(() => {});
+        }
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) syncWakeLock();
+      });
 
       // ---- Boot ----
       initBoardDOM();
