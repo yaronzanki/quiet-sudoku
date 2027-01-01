@@ -1854,6 +1854,7 @@
             if (state.paused || state.won || state.gameOver) return;
             state.selected = i;
             renderBoard();
+            renderControls();
           });
 
           boardEl.appendChild(btn);
@@ -2093,11 +2094,17 @@
         return Math.max(0, 9 - (state.settings.autoCheck ? countPlacedCorrect(digit) : countPlacedVisible(digit)));
       }
 
+      function isCellLocked(idx) {
+        if (idx < 0 || idx >= 81) return false;
+        if (state.givens[idx]) return true;
+        return state.settings.autoCheck && state.board[idx] !== 0 && state.board[idx] === state.solution[idx];
+      }
+
       function enterDigit(d) {
         if (state.paused || state.won || state.gameOver) return;
         const idx = state.selected;
         if (idx < 0 || idx >= 81) return;
-        if (state.givens[idx]) return;
+        if (isCellLocked(idx)) return;
 
         // Pencil mark mode
         if (state.pencilMode) {
@@ -2179,7 +2186,7 @@
       function eraseSelected() {
         if (state.paused || state.won || state.gameOver) return;
         const idx = state.selected;
-        if (idx < 0 || state.givens[idx]) return;
+        if (idx < 0 || isCellLocked(idx)) return;
         const hasNotes = COLORS.some((c) => state.notes[c][idx] !== 0);
         if (state.board[idx] === 0 && !hasNotes) return;
 
@@ -2587,7 +2594,7 @@
 
       function renderControls() {
         btnUndo.disabled = state.undoStack.length === 0 || state.paused || state.won || state.gameOver;
-        btnErase.disabled = state.paused || state.won || state.gameOver || state.selected < 0 || state.givens[state.selected];
+        btnErase.disabled = state.paused || state.won || state.gameOver || state.selected < 0 || isCellLocked(state.selected);
         btnHint.disabled = state.paused || state.won || state.gameOver;
 
         btnNotes.classList.toggle("active", state.pencilMode);
